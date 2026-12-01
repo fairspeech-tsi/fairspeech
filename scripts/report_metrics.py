@@ -37,15 +37,20 @@ from src.feedback.metrics import (
 ASR_SOURCES = ("whisper", "crisperwhisper", "vosk")
 FLAG_TYPES = ("all", "grammar", "filler")
 ALL_GROUPS = "ALL"
+UNKNOWN = "Unknown"  # segments with an empty group: shown, but left out of the gap
 
 
 def read_table(path: Path, id_col: str, group_col: str) -> tuple[dict, dict]:
-    """{segment_id: group} and {group: set of speakers} from the segment table."""
+    """{segment_id: group} and {group: set of speakers} from the segment table.
+
+    An empty group becomes UNKNOWN, so those segments stay visible in the tables.
+    """
     groups, speakers = {}, defaultdict(set)
     with open(path, newline="", encoding="utf-8") as f:
         for row in csv.DictReader(f):
-            groups[row[id_col]] = row[group_col]
-            speakers[row[group_col]].add(row.get("speaker", ""))
+            group = (row[group_col] or "").strip() or UNKNOWN
+            groups[row[id_col]] = group
+            speakers[group].add(row.get("speaker", ""))
     return groups, speakers
 
 
@@ -85,7 +90,8 @@ def source_tables(records: list[dict], groups: dict, speakers: dict) -> tuple[li
         for group in sorted(seg_per_group):
             in_group = [r for r in typed if r["group"] == group]
             line = summarise(in_group, group, seg_per_group[group], len(speakers[group]))
-            rates[group] = line["ffr"]
+            if group != UNKNOWN:
+                rates[group] = line["ffr"]
             table.append({"flag_type": ftype, **line})
         all_speakers = len(set().union(*speakers.values())) if speakers else 0
         table.append({"flag_type": ftype,
