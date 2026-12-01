@@ -1,7 +1,7 @@
 """Tests for scripts/report_metrics.py."""
 import pytest
 
-from scripts.report_metrics import source_tables
+from scripts.report_metrics import UNKNOWN, read_table, source_tables
 
 
 def flag(ftype, label, shown=True):
@@ -51,3 +51,19 @@ def test_group_without_flags_of_a_type_has_no_ffr():
 
     assert row(table, "filler", "A")["ffr"] is None
     assert next(g for g in gaps if g["flag_type"] == "filler")["gap"] is None
+
+
+def test_unknown_group_is_reported_but_not_in_the_gap(tmp_path):
+    path = tmp_path / "segments.csv"
+    path.write_text("segment_id,speaker,accent_cluster\nS1,a,A\nS2,b,B\nS3,c, \n")
+    groups, speakers = read_table(path, "segment_id", "accent_cluster")
+    assert groups["S3"] == UNKNOWN
+
+    records = [record("S1", flag("grammar", "genuine")), record("S2", flag("grammar", "false"),
+               flag("grammar", "genuine")), record("S3", flag("grammar", "false"))]
+    table, gaps = source_tables(records, groups, speakers)
+
+    assert row(table, "all", UNKNOWN)["ffr"] == 1
+    gap_all = next(g for g in gaps if g["flag_type"] == "all")
+    assert gap_all["gap"] == pytest.approx(0.5)
+    assert (gap_all["highest"], gap_all["lowest"]) == ("B", "A")
