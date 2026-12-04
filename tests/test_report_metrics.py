@@ -1,7 +1,7 @@
 """Tests for scripts/report_metrics.py."""
 import pytest
 
-from scripts.report_metrics import ALL_GROUPS, UNKNOWN, read_table, rule_rows, source_tables
+from scripts.report_metrics import ALL_GROUPS, UNKNOWN, filler_rows, read_table, rule_rows, source_tables
 
 
 def flag(ftype, label, shown=True):
@@ -141,3 +141,29 @@ def test_rule_rows_skip_hidden_and_unlabelled_flags():
 
     assert {r["rule_id"] for r in rows} == {"BASE_FORM"}
     assert rule_row(rows, ALL_GROUPS, "BASE_FORM")["share_of_false"] is None  # no false flags at all
+
+
+def ffiller(label, shown=True):
+    return {"type": "filler", "rule_id": "FILLER_UM", "category": "filler", "label": label, "shown": shown}
+
+
+def test_filler_precision_and_recall_against_human_fillers():
+    # S1: speaker said 3 fillers, model wrote 2 of them and invented 1.
+    # S3: speaker said 2 fillers, model dropped both (as Whisper often does).
+    records = [record("S1", ffiller("genuine"), ffiller("genuine"), ffiller("false")), record("S3")]
+
+    rows = filler_rows(records, {"S1": 3, "S3": 2}, GROUPS)
+
+    a = next(r for r in rows if r["group"] == "A")
+    assert (a["human_fillers"], a["asr_fillers"], a["asr_false"]) == (3, 3, 1)
+    assert a["precision"] == pytest.approx(2 / 3)
+    assert a["recall"] == pytest.approx(2 / 3)
+    b = next(r for r in rows if r["group"] == "B")
+    assert b["recall"] == 0 and b["precision"] is None  # no model fillers at all
+    assert next(r for r in rows if r["group"] == ALL_GROUPS)["recall"] == pytest.approx(2 / 5)
+
+
+def test_two_model_fillers_matching_one_human_filler_count_once():
+    rows = filler_rows([record("S1", ffiller("genuine"), ffiller("genuine"))], {"S1": 1}, GROUPS)
+
+    assert next(r for r in rows if r["group"] == "A")["recall"] == 1

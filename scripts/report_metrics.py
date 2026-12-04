@@ -15,6 +15,11 @@ for each rule, how many of its shown flags are false and genuine, its FFR, and
 its share of all false flags in the group. This shows which grammar rules ASR
 errors trigger most.
 
+With --fillers, it compares each model's fillers with the hesitations marked
+in the human (EdAcc) transcripts (FS-033): precision = share of the model's
+filler flags that are genuine; recall = share of the human fillers the model
+also wrote. Needs the human records in <feedback-dir>/human.
+
 Groups that are not a real accent group (an empty group, or a name passed with
 --exclude-from-gap such as "Other/Unknown") stay in the tables but are left out
 of the gap, so they are never reported as the best or worst group.
@@ -26,6 +31,7 @@ Outputs:
     <out-dir>/metrics_by_group.csv      one row per source x flag type x group
     <out-dir>/gaps.csv                  one row per source x flag type
     <out-dir>/rules.csv                 with --by-rule: one row per source x group x rule
+    <out-dir>/fillers.csv               with --fillers: one row per source x group
 
 Usage (from the repo root):
     python -m scripts.report_metrics --segments data/interim/gold_dataset.csv \\
@@ -186,6 +192,59 @@ def print_rules(source: str, rows: list[dict], top: int) -> None:
               f"{fmt(r['ffr'])} | {fmt(r['share_of_false'])} |")
 
 
+def filler_rows(records: list[dict], human_fillers: dict[str, int], groups: dict) -> list[dict]:
+    """Filler precision and recall per group (and ALL) for one ASR source.
+
+    human_fillers: {segment_id: number of filler flags in the human record}.
+    An ASR filler is genuine when the alignment found a human filler next to it.
+    Recall counts, per segment, min(genuine ASR fillers, human fillers), so two
+    ASR fillers matched to the same human filler are not counted twice.
+    Ambiguous and hidden flags are left out, as in the other tables.
+    """
+    counts: dict = defaultdict(lambda: {"human": 0, "asr_genuine": 0, "asr_false": 0, "matched": 0})
+    for rec in records:
+        seg = rec["segment_id"]
+        fillers = [f for f in rec.get("feedback", []) if f["type"] == "filler" and f["shown"]]
+        genuine = sum(f["label"] == "genuine" for f in fillers)
+        false = sum(f["label"] == "false" for f in fillers)
+        human = human_fillers.get(seg, 0)
+        for g in (groups[seg], ALL_GROUPS):
+            c = counts[g]
+            c["human"] += human
+            c["asr_genuine"] += genuine
+            c["asr_false"] += false
+            c["matched"] += min(genuine, human)
+
+    rows = []
+    for g, c in counts.items():
+        asr = c["asr_genuine"] + c["asr_false"]
+        rows.append({
+            "group": g,
+            "human_fillers": c["human"],
+            "asr_fillers": asr,
+            "asr_false": c["asr_false"],
+            "precision": c["asr_genuine"] / asr if asr else None,
+            "recall": c["matched"] / c["human"] if c["human"] else None,
+        })
+    rows.sort(key=lambda r: (r["group"] == ALL_GROUPS, r["group"]))
+    return rows
+
+
+def count_human_fillers(folder: Path) -> dict[str, int]:
+    """{segment_id: filler flags} from the human records written by run_feedback."""
+    return {rec["segment_id"]: sum(f["type"] == "filler" for f in rec.get("feedback", []))
+            for rec in load_records(folder)}
+
+
+def print_fillers(source: str, rows: list[dict]) -> None:
+    print(f"\n### {source}, fillers vs the human transcripts")
+    print("| group | human fillers | model fillers | not in human | precision | recall |")
+    print("|---|---|---|---|---|---|")
+    for r in rows:
+        print(f"| {r['group']} | {r['human_fillers']} | {r['asr_fillers']} | {r['asr_false']} | "
+              f"{fmt(r['precision'])} | {fmt(r['recall'])} |")
+
+
 def fmt(value) -> str:
     if value is None:
         return "n/a"
@@ -226,11 +285,14 @@ def main() -> None:
     ap.add_argument("--by-rule", action="store_true",
                     help="also break flags down by LanguageTool rule (rules.csv, FS-034)")
     ap.add_argument("--top", type=int, default=10, help="rules printed per source with --by-rule")
+    ap.add_argument("--fillers", action="store_true",
+                    help="also compare model fillers with the human transcripts (fillers.csv, FS-033)")
     ap.add_argument("--note", default="", help="printed above the tables and added to each CSV row")
     args = ap.parse_args()
 
     groups, speaker_of = read_table(args.segments, args.id_column, args.group_column)
-    all_rows, all_gaps, all_rules = [], [], []
+    all_rows, all_gaps, all_rules, all_fillers = [], [], [], []
+    human_fillers = count_human_fillers(args.feedback_dir / "human") if args.fillers else {}
     if args.note:
         print(f"NOTE: {args.note}")
     for source in ASR_SOURCES:
@@ -244,6 +306,10 @@ def main() -> None:
             rules = rule_rows(records, groups)
             print_rules(source, rules, args.top)
             all_rules += [{"note": args.note, "source": source, **r} for r in rules]
+        if args.fillers:
+            fillers = filler_rows(records, human_fillers, groups)
+            print_fillers(source, fillers)
+            all_fillers += [{"note": args.note, "source": source, **r} for r in fillers]
         all_rows += [{"note": args.note, "source": source, **r} for r in table]
         all_gaps += [{"note": args.note, "source": source, **g} for g in gaps]
 
@@ -255,6 +321,9 @@ def main() -> None:
     if all_rules:
         write_csv(args.out_dir / "rules.csv", all_rules)
         print(f"Wrote {args.out_dir / 'rules.csv'}")
+    if all_fillers:
+        write_csv(args.out_dir / "fillers.csv", all_fillers)
+        print(f"Wrote {args.out_dir / 'fillers.csv'}")
 
 
 if __name__ == "__main__":
