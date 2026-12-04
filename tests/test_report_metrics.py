@@ -13,7 +13,7 @@ def record(segment_id, *flags):
 
 
 GROUPS = {"S1": "A", "S2": "A", "S3": "B"}
-SPEAKERS = {"A": {"spk1", "spk2"}, "B": {"spk3"}}
+SPEAKERS = {"S1": "spk1", "S2": "spk2", "S3": "spk3"}  # segment -> speaker
 
 
 def row(table, ftype, group):
@@ -83,7 +83,7 @@ def test_excluded_group_is_reported_but_not_in_the_gap():
     records = [record("S1", flag("grammar", "genuine")), record("S2", flag("grammar", "false")),
                record("S3", flag("grammar", "genuine"))]
     groups = {"S1": "A", "S2": "Other/Unknown", "S3": "B"}
-    speakers = {"A": {"a"}, "Other/Unknown": {"b"}, "B": {"c"}}
+    speakers = {"S1": "a", "S2": "b", "S3": "c"}
 
     table, gaps = source_tables(records, groups, speakers, frozenset({"Other/Unknown"}))
 
@@ -98,3 +98,10 @@ def test_genuine_recall_counts_hidden_genuine_flags():
     table, _ = source_tables(records, GROUPS, SPEAKERS)
 
     assert row(table, "all", "A")["genuine_recall"] == pytest.approx(0.5)
+
+
+def test_speakers_are_counted_from_the_records_given():
+    # Only S1 is in this subset, so group A has one speaker, not two.
+    table, _ = source_tables([record("S1", flag("grammar", "genuine"))], GROUPS, SPEAKERS)
+
+    assert row(table, "all", "A")["speakers"] == 1
