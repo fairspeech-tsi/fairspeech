@@ -51,17 +51,17 @@ UNKNOWN = "Unknown"  # segments with an empty group: shown, but left out of the 
 
 
 def read_table(path: Path, id_col: str, group_col: str) -> tuple[dict, dict]:
-    """{segment_id: group} and {group: set of speakers} from the segment table.
+    """{segment_id: group} and {segment_id: speaker} from the segment table.
 
     An empty group becomes UNKNOWN, so those segments stay visible in the tables.
     """
-    groups, speakers = {}, defaultdict(set)
+    groups, speaker_of = {}, {}
     with open(path, newline="", encoding="utf-8") as f:
         for row in csv.DictReader(f):
             group = (row[group_col] or "").strip() or UNKNOWN
             groups[row[id_col]] = group
-            speakers[group].add(row.get("speaker", ""))
-    return groups, speakers
+            speaker_of[row[id_col]] = row.get("speaker", "")
+    return groups, speaker_of
 
 
 def load_records(folder: Path) -> list[dict]:
@@ -87,7 +87,7 @@ def summarise(rows: list[dict], group: str, n_segments: int, n_speakers: int) ->
     }
 
 
-def source_tables(records: list[dict], groups: dict, speakers: dict,
+def source_tables(records: list[dict], groups: dict, speaker_of: dict,
                   exclude_from_gap: frozenset[str] = frozenset()) -> tuple[list[dict], list[dict]]:
     """Group rows and gap rows for one ASR source, for every flag type.
 
@@ -95,9 +95,14 @@ def source_tables(records: list[dict], groups: dict, speakers: dict,
     """
     not_in_gap = {UNKNOWN} | set(exclude_from_gap)
     rows = flag_rows(records, groups)
+    # Segments and speakers are counted from the records given, so a subset
+    # (e.g. the test split) reports its own numbers, not the whole table's.
     seg_per_group = defaultdict(int)
+    speakers = defaultdict(set)
     for rec in records:
-        seg_per_group[groups[rec["segment_id"]]] += 1
+        group = groups[rec["segment_id"]]
+        seg_per_group[group] += 1
+        speakers[group].add(speaker_of.get(rec["segment_id"], ""))
 
     table, gaps = [], []
     for ftype in FLAG_TYPES:
@@ -165,7 +170,7 @@ def main() -> None:
     ap.add_argument("--note", default="", help="printed above the tables and added to each CSV row")
     args = ap.parse_args()
 
-    groups, speakers = read_table(args.segments, args.id_column, args.group_column)
+    groups, speaker_of = read_table(args.segments, args.id_column, args.group_column)
     all_rows, all_gaps = [], []
     if args.note:
         print(f"NOTE: {args.note}")
@@ -173,7 +178,7 @@ def main() -> None:
         folder = args.feedback_dir / source
         if not folder.is_dir():
             continue
-        table, gaps = source_tables(load_records(folder), groups, speakers,
+        table, gaps = source_tables(load_records(folder), groups, speaker_of,
                                     frozenset(args.exclude_from_gap))
         print_table(source, table, gaps)
         all_rows += [{"note": args.note, "source": source, **r} for r in table]
