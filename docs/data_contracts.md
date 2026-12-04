@@ -85,8 +85,9 @@ B writes `segment_id`, `source`, `transcript` and `words`. C's modules add `flue
 
 ### Metric definitions (from the proposal, Appendix B)
 
-- False feedback rate for accent group g: `FFR_g = false flags shown to g / all flags shown to g`.
-- Gap: `max_g FFR_g - min_g FFR_g`. The worst group's FFR and the gap are reported separately.
+- False feedback rate for accent group g: `FFR_g = false flags shown to g / (false + genuine flags shown to g)`. Ambiguous flags are left out of FFR and reported as bounds: the FFR if all of them were genuine (low) or all false (high).
+- Gap (main fairness metric): `max_g FFR_g - min_g FFR_g` over the defined accent clusters, Native reference included. "Other/Unknown" is not a defined accent group: it stays in the descriptive tables but is left out of the gap (`report_metrics --exclude-from-gap "Other/Unknown"`). The worst group's FFR and the gap are reported separately.
+- Supporting table: each cluster's difference from Native reference, `FFR_g - FFR_native`, to show which groups get more or less false feedback than the reference group. Other/Unknown can be shown there with a note that it is not a defined accent group. (Agreed by A and C on 4 Dec 2026.)
 - Genuine-flag recall: `kept genuine flags / all genuine flags`; the gate threshold keeps it at least 0.90 on the validation set, and it is reported again on the test set.
 
 ### Manual label check
