@@ -10,6 +10,11 @@ Only shown flags count, so the same tables serve RQ2: on records where the gate
 has set `shown`, FFR is the rate after gating and genuine recall is the share
 of genuine flags the gate kept (1.0 before gating).
 
+With --by-rule, it also breaks the flags down by LanguageTool rule (FS-034):
+for each rule, how many of its shown flags are false and genuine, its FFR, and
+its share of all false flags in the group. This shows which grammar rules ASR
+errors trigger most.
+
 Groups that are not a real accent group (an empty group, or a name passed with
 --exclude-from-gap such as "Other/Unknown") stay in the tables but are left out
 of the gap, so they are never reported as the best or worst group.
@@ -20,6 +25,7 @@ Inputs:
 Outputs:
     <out-dir>/metrics_by_group.csv      one row per source x flag type x group
     <out-dir>/gaps.csv                  one row per source x flag type
+    <out-dir>/rules.csv                 with --by-rule: one row per source x group x rule
 
 Usage (from the repo root):
     python -m scripts.report_metrics --segments data/interim/gold_dataset.csv \\
@@ -36,6 +42,7 @@ from collections import defaultdict
 from pathlib import Path
 
 from src.feedback.metrics import (
+    LABELLED_TYPES,
     _count_shown,
     false_feedback_rate,
     ffr_bounds,
@@ -130,6 +137,55 @@ def source_tables(records: list[dict], groups: dict, speaker_of: dict,
     return table, gaps
 
 
+def rule_rows(records: list[dict], groups: dict) -> list[dict]:
+    """One row per group (and ALL) x rule: shown false/genuine/ambiguous flags.
+
+    Only labelled grammar and filler flags that are shown count, as in the
+    group tables. share_of_false = this rule's false flags / all false flags of
+    the group, so the rules ASR errors trigger most stand out. Sorted by group,
+    then false count (highest first).
+    """
+    counts: dict = defaultdict(lambda: {"false": 0, "genuine": 0, "ambiguous": 0})
+    meta = {}
+    for rec in records:
+        group = groups[rec["segment_id"]]
+        for f in rec.get("feedback", []):
+            if f["type"] not in LABELLED_TYPES or f["label"] is None or not f["shown"]:
+                continue
+            for g in (group, ALL_GROUPS):
+                counts[(g, f["rule_id"])][f["label"]] += 1
+            meta[f["rule_id"]] = (f["type"], f["category"])
+
+    false_per_group = defaultdict(int)
+    for (g, _), c in counts.items():
+        false_per_group[g] += c["false"]
+
+    rows = []
+    for (g, rule), c in counts.items():
+        decided = c["false"] + c["genuine"]
+        rows.append({
+            "group": g,
+            "rule_id": rule,
+            "type": meta[rule][0],
+            "category": meta[rule][1],
+            **c,
+            "ffr": c["false"] / decided if decided else None,
+            "share_of_false": c["false"] / false_per_group[g] if false_per_group[g] else None,
+        })
+    rows.sort(key=lambda r: (r["group"] != ALL_GROUPS, r["group"], -r["false"], r["rule_id"]))
+    return rows
+
+
+def print_rules(source: str, rows: list[dict], top: int) -> None:
+    """The rules with the most false flags over all groups."""
+    print(f"\n### {source}, rules with the most false flags (all groups, top {top})")
+    print("| rule | type | category | false | genuine | FFR | share of false |")
+    print("|---|---|---|---|---|---|---|")
+    for r in [r for r in rows if r["group"] == ALL_GROUPS and r["false"] > 0][:top]:
+        print(f"| {r['rule_id']} | {r['type']} | {r['category']} | {r['false']} | {r['genuine']} | "
+              f"{fmt(r['ffr'])} | {fmt(r['share_of_false'])} |")
+
+
 def fmt(value) -> str:
     if value is None:
         return "n/a"
@@ -167,20 +223,27 @@ def main() -> None:
     ap.add_argument("--group-column", default="accent_cluster")
     ap.add_argument("--exclude-from-gap", action="append", default=[], metavar="GROUP",
                     help="group shown in the tables but left out of the gap (repeatable)")
+    ap.add_argument("--by-rule", action="store_true",
+                    help="also break flags down by LanguageTool rule (rules.csv, FS-034)")
+    ap.add_argument("--top", type=int, default=10, help="rules printed per source with --by-rule")
     ap.add_argument("--note", default="", help="printed above the tables and added to each CSV row")
     args = ap.parse_args()
 
     groups, speaker_of = read_table(args.segments, args.id_column, args.group_column)
-    all_rows, all_gaps = [], []
+    all_rows, all_gaps, all_rules = [], [], []
     if args.note:
         print(f"NOTE: {args.note}")
     for source in ASR_SOURCES:
         folder = args.feedback_dir / source
         if not folder.is_dir():
             continue
-        table, gaps = source_tables(load_records(folder), groups, speaker_of,
-                                    frozenset(args.exclude_from_gap))
+        records = load_records(folder)
+        table, gaps = source_tables(records, groups, speaker_of, frozenset(args.exclude_from_gap))
         print_table(source, table, gaps)
+        if args.by_rule:
+            rules = rule_rows(records, groups)
+            print_rules(source, rules, args.top)
+            all_rules += [{"note": args.note, "source": source, **r} for r in rules]
         all_rows += [{"note": args.note, "source": source, **r} for r in table]
         all_gaps += [{"note": args.note, "source": source, **g} for g in gaps]
 
@@ -189,6 +252,9 @@ def main() -> None:
     write_csv(args.out_dir / "metrics_by_group.csv", all_rows)
     write_csv(args.out_dir / "gaps.csv", all_gaps)
     print(f"\nWrote {args.out_dir / 'metrics_by_group.csv'} and {args.out_dir / 'gaps.csv'}")
+    if all_rules:
+        write_csv(args.out_dir / "rules.csv", all_rules)
+        print(f"Wrote {args.out_dir / 'rules.csv'}")
 
 
 if __name__ == "__main__":

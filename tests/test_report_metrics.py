@@ -1,7 +1,7 @@
 """Tests for scripts/report_metrics.py."""
 import pytest
 
-from scripts.report_metrics import UNKNOWN, read_table, source_tables
+from scripts.report_metrics import ALL_GROUPS, UNKNOWN, read_table, rule_rows, source_tables
 
 
 def flag(ftype, label, shown=True):
@@ -105,3 +105,39 @@ def test_speakers_are_counted_from_the_records_given():
     table, _ = source_tables([record("S1", flag("grammar", "genuine"))], GROUPS, SPEAKERS)
 
     assert row(table, "all", "A")["speakers"] == 1
+
+
+def rflag(rule, label, ftype="grammar", shown=True):
+    return {"type": ftype, "rule_id": rule, "category": "c", "label": label, "shown": shown}
+
+
+def rule_row(rows, group, rule):
+    return next(r for r in rows if r["group"] == group and r["rule_id"] == rule)
+
+
+def test_rule_rows_count_false_and_genuine_per_rule_and_group():
+    records = [
+        record("S1", rflag("DE_THE", "false"), rflag("DE_THE", "false"), rflag("BASE_FORM", "genuine")),
+        record("S3", rflag("DE_THE", "genuine"), rflag("A_VS_AN", "false"), rflag("FILLER_UM", "genuine", "filler")),
+    ]
+
+    rows = rule_rows(records, GROUPS)
+
+    de_the = rule_row(rows, ALL_GROUPS, "DE_THE")
+    assert (de_the["false"], de_the["genuine"]) == (2, 1)
+    assert de_the["ffr"] == pytest.approx(2 / 3)
+    assert de_the["share_of_false"] == pytest.approx(2 / 3)  # 2 of the 3 false flags
+    assert rule_row(rows, "A", "DE_THE")["ffr"] == 1
+    assert rule_row(rows, "B", "A_VS_AN")["share_of_false"] == 1
+    # ALL first, then by false count
+    assert [r["rule_id"] for r in rows if r["group"] == ALL_GROUPS][:2] == ["DE_THE", "A_VS_AN"]
+
+
+def test_rule_rows_skip_hidden_and_unlabelled_flags():
+    records = [record("S1", rflag("DE_THE", "false", shown=False), rflag("DE_THE", None),
+                      rflag("PAUSE", "false", ftype="fluency"), rflag("BASE_FORM", "genuine"))]
+
+    rows = rule_rows(records, GROUPS)
+
+    assert {r["rule_id"] for r in rows} == {"BASE_FORM"}
+    assert rule_row(rows, ALL_GROUPS, "BASE_FORM")["share_of_false"] is None  # no false flags at all
