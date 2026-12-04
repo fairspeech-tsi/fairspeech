@@ -8,7 +8,7 @@ import hashlib
 
 import streamlit as st
 
-from src.app.components import render_feedback, render_fluency
+from src.app.components import render_feedback, render_fluency, render_short_answer_warning
 from src.app.data import list_examples, load_record
 from src.app.notice import CONSENT_LABEL, NOTICE_MARKDOWN, NOTICE_TITLE
 from src.app.pipeline import analyse
@@ -20,6 +20,7 @@ def show_record(record: dict) -> None:
     """Transcript, fluency and feedback for one record."""
     model = record["model"] or "human transcript"
     st.caption(f"Source: {record['source']} · {model}")
+    render_short_answer_warning(record["words"])
     st.subheader("Transcript")
     st.write(record["transcript"])
     st.subheader("Fluency")
@@ -53,6 +54,14 @@ with answer_tab:
                     st.session_state["answer_id"] = audio_id
                 except RuntimeError as err:
                     st.error(str(err))
+                except ImportError as err:
+                    # A package missing in the speech recogniser (e.g. torch on an
+                    # untested setup): explain instead of showing a traceback.
+                    st.error(
+                        "Speech recognition isn't available on this computer "
+                        f"({err}). The app is tested on macOS with the packages in "
+                        "requirements.txt."
+                    )
 
         # Show the result only for the audio it was made from.
         if audio_id and st.session_state.get("answer_id") == audio_id:

@@ -1,7 +1,8 @@
 """Turn a recorded or uploaded answer into a feedback record, in memory only.
 
 audio bytes -> 16 kHz mono array -> B's Whisper wrapper (local, small model)
--> contract record -> grammar, filler and fluency modules (C). Nothing is
+-> contract record -> grammar, filler and fluency modules (C) -> gate (B's
+threshold baseline, src/app/gate.py). Nothing is
 written to disk: the audio is decoded in memory, passed to Whisper as an
 array, and the record is kept in the Streamlit session (data notice, MO2).
 """
@@ -13,6 +14,7 @@ from io import BytesIO
 import numpy as np
 import streamlit as st
 
+from src.app.gate import apply_gate
 from src.feedback.filler import add_filler_feedback
 from src.feedback.fluency import add_fluency
 from src.feedback.grammar import add_grammar_feedback
@@ -74,7 +76,7 @@ def to_record(asr_result: dict) -> dict:
 
 
 def analyse(audio: bytes, asr=None, tool=None) -> dict:
-    """Transcribe one answer and add grammar, filler and fluency feedback.
+    """Transcribe one answer, add grammar, filler and fluency feedback, and gate it.
 
     asr and tool can be passed in by tests; the app uses the cached ones.
     Raises RuntimeError for unreadable audio or if no Whisper package is
@@ -86,4 +88,5 @@ def analyse(audio: bytes, asr=None, tool=None) -> dict:
     add_grammar_feedback(record, tool)
     add_filler_feedback(record)
     add_fluency(record)
+    apply_gate(record)
     return record

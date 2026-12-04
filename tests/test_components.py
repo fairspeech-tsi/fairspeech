@@ -31,9 +31,26 @@ def long_answer_page():
 def test_short_answer_hides_rate_and_says_none_for_pauses():
     at = AppTest.from_function(short_answer_page).run()
     assert [m.value for m in at.metric] == ["too short", "0", "none", "0"]
-    assert "at least 5 seconds" in at.caption[0].value
 
 
 def test_long_answer_shows_rate_and_average_pause():
     at = AppTest.from_function(long_answer_page).run()
     assert [m.value for m in at.metric] == ["120 wpm", "2", "0.80 s", "1"]
+
+
+def warning_page(seconds):
+    from src.app.components import render_short_answer_warning
+    words = [{"i": 0, "word": "hi", "start": 0.0, "end": seconds / 2, "confidence": 0.9},
+             {"i": 1, "word": "there", "start": seconds / 2, "end": seconds, "confidence": 0.9}]
+    render_short_answer_warning(words)
+
+
+def test_short_answer_shows_a_warning():
+    at = AppTest.from_function(warning_page, kwargs={"seconds": 2.0}).run()
+    assert len(at.warning) == 1
+    assert "less than 5 seconds of speech" in at.warning[0].value
+
+
+def test_long_answer_shows_no_warning():
+    at = AppTest.from_function(warning_page, kwargs={"seconds": 8.0}).run()
+    assert len(at.warning) == 0
