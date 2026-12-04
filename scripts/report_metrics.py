@@ -6,6 +6,14 @@ ambiguous flags, and the gap between the highest and lowest FFR. Each table is
 given for all flags and separately for grammar and filler flags, because
 filler flags dominate the counts and behave differently.
 
+Only shown flags count, so the same tables serve RQ2: on records where the gate
+has set `shown`, FFR is the rate after gating and genuine recall is the share
+of genuine flags the gate kept (1.0 before gating).
+
+Groups that are not a real accent group (an empty group, or a name passed with
+--exclude-from-gap such as "Other/Unknown") stay in the tables but are left out
+of the gap, so they are never reported as the best or worst group.
+
 Inputs:
     <feedback-dir>/<source>/<id>.json   labelled records from run_feedback
     segment table (CSV)                 segment_id, speaker + the group column
@@ -16,6 +24,7 @@ Outputs:
 Usage (from the repo root):
     python -m scripts.report_metrics --segments data/interim/gold_dataset.csv \\
         --feedback-dir data/processed/feedback --out-dir data/processed/metrics \\
+        --exclude-from-gap "Other/Unknown" \\
         --note "SIMULATED ASR outputs: pipeline validation only"
 """
 from __future__ import annotations
@@ -31,6 +40,7 @@ from src.feedback.metrics import (
     false_feedback_rate,
     ffr_bounds,
     flag_rows,
+    genuine_flag_recall,
     group_gap,
 )
 
@@ -73,11 +83,17 @@ def summarise(rows: list[dict], group: str, n_segments: int, n_speakers: int) ->
         "ffr": ffr,
         "ffr_low": bounds[0] if bounds else None,
         "ffr_high": bounds[1] if bounds else None,
+        "genuine_recall": genuine_flag_recall(rows),
     }
 
 
-def source_tables(records: list[dict], groups: dict, speakers: dict) -> tuple[list[dict], list[dict]]:
-    """Group rows and gap rows for one ASR source, for every flag type."""
+def source_tables(records: list[dict], groups: dict, speakers: dict,
+                  exclude_from_gap: frozenset[str] = frozenset()) -> tuple[list[dict], list[dict]]:
+    """Group rows and gap rows for one ASR source, for every flag type.
+
+    UNKNOWN and the groups in exclude_from_gap are in the table but not in the gap.
+    """
+    not_in_gap = {UNKNOWN} | set(exclude_from_gap)
     rows = flag_rows(records, groups)
     seg_per_group = defaultdict(int)
     for rec in records:
@@ -90,7 +106,7 @@ def source_tables(records: list[dict], groups: dict, speakers: dict) -> tuple[li
         for group in sorted(seg_per_group):
             in_group = [r for r in typed if r["group"] == group]
             line = summarise(in_group, group, seg_per_group[group], len(speakers[group]))
-            if group != UNKNOWN:
+            if group not in not_in_gap:
                 rates[group] = line["ffr"]
             table.append({"flag_type": ftype, **line})
         all_speakers = len(set().union(*speakers.values())) if speakers else 0
@@ -126,12 +142,12 @@ def write_csv(path: Path, rows: list[dict]) -> None:
 def print_table(source: str, table: list[dict], gaps: list[dict]) -> None:
     for ftype in FLAG_TYPES:
         print(f"\n### {source}, {ftype} flags")
-        print("| group | segments | speakers | false | genuine | ambiguous | FFR | FFR bounds |")
-        print("|---|---|---|---|---|---|---|---|")
+        print("| group | segments | speakers | false | genuine | ambiguous | FFR | FFR bounds | genuine recall |")
+        print("|---|---|---|---|---|---|---|---|---|")
         for r in (r for r in table if r["flag_type"] == ftype):
             print(f"| {r['group']} | {r['segments']} | {r['speakers']} | {r['false']} | "
                   f"{r['genuine']} | {r['ambiguous']} | {fmt(r['ffr'])} | "
-                  f"{fmt(r['ffr_low'])}–{fmt(r['ffr_high'])} |")
+                  f"{fmt(r['ffr_low'])}–{fmt(r['ffr_high'])} | {fmt(r['genuine_recall'])} |")
         g = next(g for g in gaps if g["flag_type"] == ftype)
         names = f" (highest {g['highest']}, lowest {g['lowest']})" if g["highest"] else ""
         print(f"\nGap: {fmt(g['gap'])}{names}")
@@ -144,6 +160,8 @@ def main() -> None:
     ap.add_argument("--out-dir", type=Path, required=True, help="where the CSV tables are written")
     ap.add_argument("--id-column", default="segment_id")
     ap.add_argument("--group-column", default="accent_cluster")
+    ap.add_argument("--exclude-from-gap", action="append", default=[], metavar="GROUP",
+                    help="group shown in the tables but left out of the gap (repeatable)")
     ap.add_argument("--note", default="", help="printed above the tables and added to each CSV row")
     args = ap.parse_args()
 
@@ -155,7 +173,8 @@ def main() -> None:
         folder = args.feedback_dir / source
         if not folder.is_dir():
             continue
-        table, gaps = source_tables(load_records(folder), groups, speakers)
+        table, gaps = source_tables(load_records(folder), groups, speakers,
+                                    frozenset(args.exclude_from_gap))
         print_table(source, table, gaps)
         all_rows += [{"note": args.note, "source": source, **r} for r in table]
         all_gaps += [{"note": args.note, "source": source, **g} for g in gaps]

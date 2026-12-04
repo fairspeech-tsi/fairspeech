@@ -31,7 +31,7 @@ def render_fluency(fluency: dict | None, words: list[dict] | None = None) -> Non
 
     Human transcripts have no word timings (fluency is None): show a short note instead.
     If words are given and there is less than MIN_SPEECH_S of speech, the
-    speaking rate is replaced by a note that the answer is too short to measure.
+    speaking rate shows "too short" (the warning above the results explains why).
     """
     if fluency is None:
         st.caption("Fluency needs word timings, which this transcript does not have.")
@@ -44,8 +44,23 @@ def render_fluency(fluency: dict | None, words: list[dict] | None = None) -> Non
     pauses.metric("Long pauses", fluency["n_pauses"])
     avg_pause.metric("Average pause", f"{fluency['mean_pause_s']:.2f} s" if fluency["n_pauses"] else "none")
     fillers.metric("Fillers", fluency["filler_count"])
-    if too_short:
-        st.caption(f"Speaking rate needs at least {MIN_SPEECH_S:.0f} seconds of speech to be meaningful.")
+
+
+def render_short_answer_warning(words: list[dict]) -> bool:
+    """Warn above the results when the answer has less than MIN_SPEECH_S of speech.
+
+    The answer is still analysed (grammar and filler feedback work on short
+    answers), but speaking rate and pauses say little. Returns True if shown.
+    """
+    seconds = speech_seconds(words)
+    if seconds is None or seconds >= MIN_SPEECH_S:
+        return False
+    st.warning(
+        f"Your answer has less than {MIN_SPEECH_S:.0f} seconds of speech, so speaking rate "
+        "and pauses aren't meaningful. Try answering in a few full sentences.",
+        icon=":material/timer:",
+    )
+    return True
 
 
 def render_flag(flag: dict) -> None:

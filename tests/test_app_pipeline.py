@@ -51,6 +51,8 @@ def test_analyse_gives_a_valid_record_with_feedback(fake_decode):
     assert kwargs["allow_mock"] is False  # never mock text
     assert [(f["type"], f["text"]) for f in record["feedback"]] == [("filler", "Um,"), ("grammar", "has")]
     assert record["fluency"]["filler_count"] == 1
+    # The gate hides the low-confidence "has" (0.4) and keeps "Um," (0.6).
+    assert [f["shown"] for f in record["feedback"]] == [True, False]
     assert io.validate(record) == []
 
 

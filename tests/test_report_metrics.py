@@ -77,3 +77,24 @@ def test_equal_rates_name_no_highest_or_lowest_group():
     gap = next(g for g in gaps if g["flag_type"] == "filler")
     assert gap["gap"] == 0
     assert gap["highest"] is None and gap["lowest"] is None
+
+
+def test_excluded_group_is_reported_but_not_in_the_gap():
+    records = [record("S1", flag("grammar", "genuine")), record("S2", flag("grammar", "false")),
+               record("S3", flag("grammar", "genuine"))]
+    groups = {"S1": "A", "S2": "Other/Unknown", "S3": "B"}
+    speakers = {"A": {"a"}, "Other/Unknown": {"b"}, "B": {"c"}}
+
+    table, gaps = source_tables(records, groups, speakers, frozenset({"Other/Unknown"}))
+
+    assert row(table, "all", "Other/Unknown")["ffr"] == 1
+    assert next(g for g in gaps if g["flag_type"] == "all")["gap"] == 0
+
+
+def test_genuine_recall_counts_hidden_genuine_flags():
+    # After gating: one genuine flag hidden, one kept.
+    records = [record("S1", flag("grammar", "genuine"), flag("grammar", "genuine", shown=False))]
+
+    table, _ = source_tables(records, GROUPS, SPEAKERS)
+
+    assert row(table, "all", "A")["genuine_recall"] == pytest.approx(0.5)
