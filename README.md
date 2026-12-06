@@ -51,6 +51,22 @@ streamlit run src/app/streamlit_app.py
 LanguageTool needs Java 17 or later. ASR models run on Colab: `pip install -r requirements-asr.txt`.
 **macOS:** LightGBM (used by the gate) needs OpenMP. Install [Homebrew](https://brew.sh), then run `brew install libomp`. Without it, `tests/test_gate.py` fails to import; to run all other tests, use `pytest --ignore=tests/test_gate.py`.
 
+## Data source and licence
+
+This project uses the **Edinburgh International Accents of English Corpus (EdAcc)**, released by the University of Edinburgh under the Creative Commons Attribution-ShareAlike 4.0 International licence ([CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/)). We access it through [Hugging Face (`edinburghcstr/edacc`)](https://huggingface.co/datasets/edinburghcstr/edacc).
+
+Please cite:
+
+> Sanabria, R., Bogoychev, N., Markl, N., Carmantini, A., Klejch, O. and Bell, P. (2023) 'The Edinburgh International Accents of English Corpus: Towards the Democratization of English ASR', in *Proceedings of ICASSP 2023*. arXiv:2303.18110.
+
+Dataset: Bell, P., Klejch, O., Carmantini, A., Markl, N., Bogoychev, N. and Sanabria Teixidor, R. (2025) *The Edinburgh International Accents of English Corpus*. Edinburgh DataShare. https://doi.org/10.7488/ds/7914
+
+What this repository contains:
+
+- **No audio and no EdAcc data tables** in the current version: `data/raw`, `data/interim` and `data/processed` are git-ignored, and the project data are kept in a restricted team folder.
+- **Mock data** in `data/mock/` are hand-written sentences, not EdAcc data.
+- **Earlier commits** (21 Oct to 27 Nov 2026) contain a derived table of EdAcc transcripts with pseudonymous speaker codes and accent labels (`data/gold_dataset.*`). As a derivative of EdAcc, it is shared under the same CC BY-SA 4.0 licence, with attribution to the University of Edinburgh as above.
+
 ## Portfolio contents
 
 *Annotated table of contents with contributors, filled in by D during the project.*
