@@ -1,104 +1,90 @@
-"""Fairness results."""
+"""Fairness results page (A, FS-009): the RQ1 and RQ2 figures agreed by A and C.
 
+The EdAcc data and the metric tables are not in the repository, so the figures
+are fixed values here. Each block says which file and scope they come from.
+"""
 import streamlit as st
 
-st.title("FairSpeech Fairness Results")
+# RQ1: all feedback flags (grammar + filler), full dataset, four main groups
+# (Other/Unknown left out). Source: data/processed/metrics_v2/gaps.csv and
+# metrics_by_group.csv. Gap = highest minus lowest false feedback rate (FFR).
+DATASET = {"Segments": "5,871", "Speakers": "62", "Words": "141,503"}
 
-st.header("Dataset Summary")
+RQ1_GAPS = [
+    {"Model": "Whisper", "Highest FFR": "African/Caribbean English", "Lowest FFR": "Native reference", "Gap": 0.111},
+    {"Model": "CrisperWhisper", "Highest FFR": "Native reference", "Lowest FFR": "South/SE Asian L2", "Gap": 0.040},
+    {"Model": "Vosk", "Highest FFR": "European L2", "Lowest FFR": "South/SE Asian L2", "Gap": 0.033},
+]
+RQ1_WHISPER = {"Native reference": 0.215, "African/Caribbean English": 0.325}
 
-col1, col2, col3 = st.columns(3)
-
-with col1:
-    st.metric("Segments", "5,871")
-
-with col2:
-    st.metric("Speakers", "62")
-
-with col3:
-    st.metric("Words", "141,503")
-
-st.markdown("---")
-
-st.header("RQ1: False Feedback Across Accent Groups")
-
-st.write(
-    """
-    Fairness gap (maximum minus minimum False Feedback Rate across the
-    four evaluation groups).
-    """
-)
-
-rq1 = {
-    "CrisperWhisper": "3.98 pp",
-    "Vosk": "3.27 pp",
-    "Whisper": "11.07 pp"
+# RQ2: Whisper, grammar flags, test split, four main groups, gate decisions from
+# B's gate_shown_map_v2.csv. Source: data/processed/rq2_metrics/. Confirmed by A.
+RQ2 = {
+    "ffr": (0.683, 0.422),        # no gate -> baseline gate (0.50)
+    "gap": (0.238, 0.192),
+    "genuine_recall": 0.986,
 }
 
-st.table(rq1)
 
-st.subheader("Whisper Detailed Result")
+def pct(x: float) -> str:
+    """0.683 -> '68.3%'."""
+    return f"{x * 100:.1f}%"
 
-col1, col2, col3 = st.columns(3)
 
-with col1:
-    st.metric("Native Reference FFR", "21.47%")
+def pp(x: float) -> str:
+    """A gap of 0.111 -> '11.1 pp' (percentage points)."""
+    return f"{x * 100:.1f} pp"
 
-with col2:
-    st.metric("African/Caribbean FFR", "32.54%")
 
-with col3:
-    st.metric("Gap", "11.07 pp")
+st.title("Fairness results")
 
-st.markdown("---")
+st.subheader("Dataset")
+for col, (label, value) in zip(st.columns(len(DATASET)), DATASET.items()):
+    col.metric(label, value)
+st.caption("Gold dataset v2: four main accent groups, plus Other/Unknown (reported, not in the gap).")
 
-st.header("RQ2: Confidence Gating")
-
-col1, col2 = st.columns(2)
-
-with col1:
-    st.subheader("Before Gate")
-    st.metric("False Feedback Rate", "68.3%")
-    st.metric("Fairness Gap", "23.8%")
-
-with col2:
-    st.subheader("After Baseline Gate")
-    st.metric("False Feedback Rate", "42.2%")
-    st.metric("Fairness Gap", "19.2%")
-
-st.success(
-    "Confidence gating reduced both false feedback and fairness disparity."
+st.divider()
+st.subheader("RQ1: false feedback across accent groups")
+st.caption(
+    "All feedback flags (grammar and fillers), full dataset. False feedback rate (FFR) = "
+    "false / (false + genuine). Gap = highest minus lowest FFR across the four main groups."
+)
+st.dataframe(
+    [{**row, "Gap": pp(row["Gap"])} for row in RQ1_GAPS],
+    hide_index=True,
+    width="stretch",
 )
 
-st.markdown("---")
+st.markdown("**Whisper in detail**")
+low, high, gap = st.columns(3)
+low.metric("Native reference FFR", pct(RQ1_WHISPER["Native reference"]))
+high.metric("African/Caribbean English FFR", pct(RQ1_WHISPER["African/Caribbean English"]))
+gap.metric("Gap", pp(RQ1_GAPS[0]["Gap"]))
 
-st.header("Coverage Retention")
+st.divider()
+st.subheader("RQ2: confidence gate")
+st.caption(
+    "Whisper, grammar flags, test split. Baseline gate: flags with confidence below 0.50 are "
+    "hidden, as in the Practice page. The trained gates are not used in the app."
+)
+(ffr_before, ffr_after), (gap_before, gap_after) = RQ2["ffr"], RQ2["gap"]
+ffr_col, gap_col, recall_col = st.columns(3)
+ffr_col.metric("False feedback rate", pct(ffr_after), f"{(ffr_after - ffr_before) * 100:.1f} pp from {pct(ffr_before)}",
+               delta_color="inverse")
+gap_col.metric("Fairness gap", pp(gap_after), f"{(gap_after - gap_before) * 100:.1f} pp from {pp(gap_before)}",
+               delta_color="inverse")
+recall_col.metric("Genuine flags still shown", pct(RQ2["genuine_recall"]), "target ≥ 90%", delta_color="off")
 
-st.metric("Genuine Feedback Recall", "98.6%")
-
+st.divider()
+st.subheader("World Englishes")
 st.write(
-    "Only 1.4% of genuine feedback was lost after gating."
+    "Different English varieties showed different false-feedback patterns. This suggests that "
+    "fairness evaluation should look beyond overall transcription accuracy (see notebook 09)."
 )
 
-st.markdown("---")
-
-st.header("World Englishes Analysis")
-
-st.write(
-    """
-    Different English varieties showed different false-feedback patterns.
-    This suggests that fairness evaluation should go beyond overall
-    transcription accuracy.
-    """
-)
-
-st.markdown("---")
-
-st.header("Key Conclusion")
-
+st.subheader("Summary")
 st.info(
-    """
-    ASR transcription errors can create unfair interview feedback across
-    accent groups, and confidence-based gating significantly reduces false
-    feedback while preserving almost all useful feedback.
-    """
+    "In this pipeline, ASR errors produced more false feedback for some accent groups than for "
+    "others. The 0.50 confidence gate lowered both the false feedback rate and the gap while "
+    "keeping almost all genuine feedback. The test set is small, so the results should be confirmed on more speakers."
 )
