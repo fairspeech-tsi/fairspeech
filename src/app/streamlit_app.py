@@ -23,7 +23,6 @@ PAGES = Path(__file__).parent / "app_pages"
 
 nav = st.navigation([
     st.Page(PAGES / "practice.py", title="Practice", icon=":material/mic:", default=True),
-    st.Page(PAGES / "transcript.py", title="Transcript view", icon=":material/subject:"),
     st.Page(PAGES / "fairness.py", title="Fairness results", icon=":material/balance:"),
     st.Page(PAGES / "about.py", title="About", icon=":material/info:"),
 ])

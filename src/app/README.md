@@ -12,7 +12,6 @@ Run from the repo root:
 | `data.py` | `list_examples()`, `load_record(path)`: find and load feedback JSON (validated, cached) | C |
 | `components.py` | `render_fluency()`, `render_feedback()`, `render_flag()`: shared display pieces | C |
 | `app_pages/practice.py` | Practice: pick an answer, see transcript, fluency and feedback | C |
-| `app_pages/transcript.py` | Transcript view with confidence-marked flags (FS-005) | A |
 | `app_pages/fairness.py` | Fairness results: agreed RQ1 and RQ2 figures (FS-009) | A |
 | `app_pages/about.py` | How it works and the data notice (MO2) | D / C |
 
