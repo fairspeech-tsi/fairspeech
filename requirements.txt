@@ -1,7 +1,6 @@
 # FairSpeech – core dependencies (data, feedback modules, analysis, app)
 # Python 3.10–3.12 recommended.
 # Install:   pip install -r requirements.txt
-#            python -m spacy download en_core_web_sm
 # Note: language-tool-python downloads LanguageTool on first use and needs Java 17+.
 # ASR models (Whisper, CrisperWhisper, Vosk) are in requirements-asr.txt and run on Colab.
 
@@ -15,7 +14,6 @@ librosa>=0.10
 pydub>=0.25
 
 # --- Feedback modules (Member C) ---
-spacy>=3.7,<4.0
 language-tool-python>=2.9
 jiwer>=3.0             # word alignment and WER
 wordfreq>=3.1          # word frequency feature

@@ -1,4 +1,4 @@
-"""Grammar module (LanguageTool + spaCy). Week 1-2.
+"""Grammar module (LanguageTool).
 
 Input: a record with `transcript` and `words`.
 Output: grammar flags appended to `record["feedback"]` (type "grammar").
