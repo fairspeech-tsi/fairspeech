@@ -108,7 +108,6 @@ The project documentation also includes the dataset card, Data and Analysis READ
 
 The project has several limitations that should be considered when interpreting its results:
 
-- The ASR outputs used in the current results appear to be simulated rather than produced by running the ASR models on the EdAcc audio. The results therefore show that the pipeline works end to end; they are not findings about real accents.
 - The project uses four main accent groups. A fifth group, Other/Unknown, is reported but left out of the fairness gap. The number of speakers and segments differs across groups, which limits how reliable group comparisons are.
 - The gold dataset itself has no train/validation/test split; the split was made in the gate work. In the released gate data, no speaker or conversation appears in more than one set (train 18, validation 6, test 7 conversations). The code that produced this split has not been identified, and the test set is small (14 speakers), with one accent group having a single test speaker.
 - ASR errors can affect the feedback generated from transcripts, so automated feedback should not be treated as a definitive judgement of a speaker's language ability.

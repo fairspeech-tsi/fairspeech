@@ -39,3 +39,8 @@ def test_about_page_shows_the_notice():
     at = AppTest.from_file(str(PAGES / "about.py"), default_timeout=30).run()
     assert not at.exception
     assert at.title[0].value == NOTICE_TITLE
+
+def test_fairness_page_renders():
+    at = AppTest.from_file(str(PAGES / "fairness.py"), default_timeout=30).run()
+    assert not at.exception
+    assert at.title[0].value == "Fairness results"

@@ -12,26 +12,26 @@ Run from the repo root:
 | `data.py` | `list_examples()`, `load_record(path)`: find and load feedback JSON (validated, cached) | C |
 | `components.py` | `render_fluency()`, `render_feedback()`, `render_flag()`: shared display pieces | C |
 | `app_pages/practice.py` | Practice: pick an answer, see transcript, fluency and feedback | C |
-| `app_pages/transcript.py` | Transcript view with confidence-marked flags (FS-005) | A |
+| `app_pages/fairness.py` | Fairness results: agreed RQ1 and RQ2 figures (FS-009) | A |
 | `app_pages/about.py` | How it works and the data notice (MO2) | D / C |
 
 ## How to add a page
 
-1. Create a file in `src/app/app_pages/`, e.g. `fairness.py`:
+1. Create a file in `src/app/app_pages/`, e.g. `my_page.py`:
 
    ```python
-   """Fairness results (A)."""
+   """My page (owner)."""
    import streamlit as st
 
    from src.app.data import list_examples, load_record
 
-   st.title("Fairness results")
+   st.title("My page")
    ```
 
 2. Add one line to the list in `streamlit_app.py`:
 
    ```python
-   st.Page(PAGES / "fairness.py", title="Fairness", icon=":material/balance:"),
+   st.Page(PAGES / "my_page.py", title="My page", icon=":material/article:"),
    ```
 
 3. Restart the app (new page files need a restart; edits to existing pages
