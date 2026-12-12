@@ -109,7 +109,7 @@ The project documentation also includes the dataset card, Data and Analysis READ
 The project has several limitations that should be considered when interpreting its results:
 
 - The project uses four main accent groups. A fifth group, Other/Unknown, is reported but left out of the fairness gap. The number of speakers and segments differs across groups, which limits how reliable group comparisons are.
-- The gold dataset itself has no train/validation/test split; the split was made in the gate work. In the released gate data, no speaker or conversation appears in more than one set (train 18, validation 6, test 7 conversations). The code that produced this split has not been identified, and the test set is small (14 speakers), with one accent group having a single test speaker.
+- The gold dataset itself has no train/validation/test split; the split was made in the gate work. The training, validation and test sets are speaker-disjoint (no speaker appears in more than one set), and grouped cross-validation by conversation was used during training. The test set is small (14 speakers), and one accent group has a single test speaker, so per-group results are uncertain.
 - ASR errors can affect the feedback generated from transcripts, so automated feedback should not be treated as a definitive judgement of a speaker's language ability.
 - The application uses a confidence-threshold baseline (flags below 0.50 confidence are hidden) rather than the trained gate models. No trained model file was released, and the trained gates use features from all three ASR systems, while the application runs only Whisper.
 - CrisperWhisper outputs have no confidence scores, so the confidence gate cannot be applied to them.
