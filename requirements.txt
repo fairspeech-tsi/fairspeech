@@ -2,7 +2,7 @@
 # Python 3.10–3.12 recommended.
 # Install:   pip install -r requirements.txt
 # Note: language-tool-python downloads LanguageTool on first use and needs Java 17+.
-# ASR models (Whisper, CrisperWhisper, Vosk) are in requirements-asr.txt and run on Colab.
+# ASR models (Whisper, CrisperWhisper, Vosk) for the research experiments are in requirements-asr.txt.
 
 # --- Data handling ---
 numpy>=1.26

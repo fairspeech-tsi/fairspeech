@@ -1,5 +1,5 @@
-# FairSpeech – ASR dependencies (Member B, run on Google Colab with a GPU)
-# Install on Colab:  pip install -r requirements.txt -r requirements-asr.txt
+# FairSpeech – ASR dependencies (Member B; the experiments were run locally, the Colab notebook is a template)
+# Install:  pip install -r requirements.txt -r requirements-asr.txt
 # torch is preinstalled on Colab; install it separately for local GPU use.
 
 openai-whisper>=20240930      # Whisper, word timestamps
