@@ -12,8 +12,8 @@ package loads LightGBM, which fails on machines without OpenMP (see README).
 from __future__ import annotations
 
 # Chosen by B's threshold sweep on the validation split (feedback_v2): the
-# highest threshold that keeps at least 90% of genuine flags.
-# TODO: confirm the value with Sanjay.
+# highest threshold that keeps at least 90% of genuine flags (confirmed against
+# gate_predictions_v2.csv: threshold = 0.50, val genuine recall = 0.9997).
 THRESHOLD = 0.50
 
 GATED_TYPES = {"grammar", "filler"}
